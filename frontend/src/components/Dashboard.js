@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -13,32 +13,43 @@ import {
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 function Dashboard() {
-  // 🔥 Mock Data (เปลี่ยนเป็น API จริงภายหลังได้)
-  const burnoutData = [5, 10, 3];
+  const [liveStats, setLiveStats] = useState({ Low: 0, Medium: 0, High: 0, Total: 0 });
+  const [datasetStats, setDatasetStats] = useState({ Low: 0, Medium: 0, High: 0, Total: 0 });
 
-  const totalPredictions = burnoutData.reduce((a, b) => a + b, 0);
-  const highRiskPercent = ((burnoutData[2] / totalPredictions) * 100).toFixed(1);
+  // โหลด Live Stats
+  useEffect(() => {
+    fetch("http://localhost:5000/stats")
+      .then(res => res.json())
+      .then(data => setLiveStats(data))
+      .catch(err => console.error(err));
+  }, []);
 
-  const data = {
+  // โหลด Dataset Stats
+  useEffect(() => {
+    fetch("http://localhost:5000/dataset-stats")
+      .then(res => res.json())
+      .then(data => setDatasetStats(data))
+      .catch(err => console.error(err));
+  }, []);
+
+  const datasetHighPercent =
+    datasetStats.Total > 0
+      ? ((datasetStats.High / datasetStats.Total) * 100).toFixed(1)
+      : 0;
+
+  const chartData = {
     labels: ["Low", "Medium", "High"],
     datasets: [
       {
-        label: "Burnout Distribution",
-        data: burnoutData,
+        label: "Dataset Distribution (1800 Records)",
+        data: [
+          datasetStats.Low,
+          datasetStats.Medium,
+          datasetStats.High
+        ],
         backgroundColor: ["#2ecc71", "#f39c12", "#e74c3c"],
       },
     ],
-  };
-
-  const options = {
-    responsive: true,
-    plugins: {
-      legend: { display: false },
-      title: {
-        display: true,
-        text: "Employee Burnout Risk Distribution",
-      },
-    },
   };
 
   return (
@@ -55,23 +66,23 @@ function Dashboard() {
         }}
       >
         <div style={cardStyle}>
-          <h3>Total Predictions</h3>
-          <h2>{totalPredictions}</h2>
+          <h3>Dataset Size</h3>
+          <h2>{datasetStats.Total}</h2>
         </div>
 
         <div style={cardStyle}>
-          <h3>High Risk %</h3>
-          <h2 style={{ color: "#e74c3c" }}>{highRiskPercent}%</h2>
+          <h3>Dataset High %</h3>
+          <h2 style={{ color: "#e74c3c" }}>{datasetHighPercent}%</h2>
+        </div>
+
+        <div style={cardStyle}>
+          <h3>Live Predictions</h3>
+          <h2>{liveStats.Total}</h2>
         </div>
 
         <div style={cardStyle}>
           <h3>Model Status</h3>
           <h2 style={{ color: "#2ecc71" }}>Active</h2>
-        </div>
-
-        <div style={cardStyle}>
-          <h3>API Endpoint</h3>
-          <h2>/predict</h2>
         </div>
       </div>
 
@@ -85,25 +96,10 @@ function Dashboard() {
           marginBottom: "30px",
         }}
       >
-        <Bar data={data} options={options} />
+        <Bar data={chartData} />
       </div>
 
-      {/* INSIGHT BOX */}
-      <div
-        style={{
-          background: "#f8f9fa",
-          padding: "20px",
-          borderLeft: "6px solid #3498db",
-          borderRadius: "8px",
-        }}
-      >
-        <h3>Insight</h3>
-        <p>
-          Employees with lower sleep hours and higher after-hours work tend to
-          show Medium to High burnout risk. Consider workload balancing
-          strategies.
-        </p>
-      </div>
+      
     </div>
   );
 }
